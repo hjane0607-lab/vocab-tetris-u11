@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vocabulary Tetris | 英文單字俄羅斯方塊</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --bg2: #0d1d33;
+      --panel: rgba(10, 20, 38, 0.72);
+      --panel-strong: rgba(7, 16, 30, 0.92);
+      --line: rgba(255, 255, 255, 0.12);
+      --text: #eef4ff;
+      --muted: #a9b8d6;
+      --accent: #7ce7cf;
+      --accent2: #ffb35c;
+      --danger: #ff6d84;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(124, 231, 207, 0.18), transparent 24%),
+        radial-gradient(circle at 80% 15%, rgba(255, 179, 92, 0.16), transparent 22%),
+        radial-gradient(circle at 70% 80%, rgba(104, 134, 255, 0.18), transparent 24%),
+        linear-gradient(135deg, var(--bg), var(--bg2));
+      font-family: "Trebuchet MS", "Gill Sans", "Segoe UI", sans-serif;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: radial-gradient(circle at center, black, transparent 90%);
+      pointer-events: none;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 22px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2rem, 4vw, 4rem);
+      letter-spacing: 0.02em;
+      line-height: 0.95;
+    }
+
+    .title span {
+      color: var(--accent);
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      max-width: 62ch;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pill {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+    }
+
+    .pill strong { color: var(--accent2); }
+
+    .shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 18px;
+      align-items: start;
+      flex: 1;
+    }
+
+    .board-wrap,
+    .side {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      border-radius: 24px;
+    }
+
+    .board-wrap {
+      padding: 18px;
+      position: relative;
+      overflow: hidden;
+      min-height: 640px;
+    }
+
+    .board-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .board-top .label {
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    canvas {
+      display: block;
+      width: min(100%, 360px);
+      aspect-ratio: 10 / 20;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)),
+        rgba(4, 11, 22, 0.72);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 18px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    .stage-copy {
+      display: grid;
+      gap: 12px;
+      max-width: 280px;
+    }
+
+    .card {
+      border-radius: 18px;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .card h2,
+    .card h3 {
+      margin: 0 0 10px;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .big-word {
+      font-size: 2rem;
+      line-height: 1;
+      margin: 4px 0 8px;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+      word-break: break-word;
+    }
+
+    .meaning {
+      margin: 0 0 8px;
+      color: var(--text);
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+
+    .example {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .side {
+      display: grid;
+      gap: 14px;
+      padding: 16px;
+      position: sticky;
+      top: 16px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .stat .k {
+      display: block;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-size: 0.72rem;
+      margin-bottom: 6px;
+    }
+
+    .stat .v {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .control-list {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .control-list code {
+      color: var(--text);
+      background: rgba(255,255,255,0.08);
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.9em;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.06));
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); border-color: rgba(124,231,207,0.45); }
+    button:active { transform: translateY(0); }
+
+    .primary {
+      background: linear-gradient(180deg, rgba(124,231,207,0.24), rgba(124,231,207,0.12));
+      border-color: rgba(124,231,207,0.42);
+    }
+
+    .danger {
+      background: linear-gradient(180deg, rgba(255,109,132,0.26), rgba(255,109,132,0.12));
+      border-color: rgba(255,109,132,0.42);
+    }
+
+    .toast {
+      min-height: 48px;
+      border-radius: 16px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .mobile-pad {
+      display: none;
+      gap: 8px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .mobile-pad button {
+      padding: 14px 12px;
+      min-height: 52px;
+    }
+
+    .footnote {
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 980px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .side {
+        position: static;
+      }
+
+      .board-wrap {
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .page { padding: 14px; }
+      .board-grid {
+        grid-template-columns: 1fr;
+      }
+
+      canvas {
+        width: 100%;
+      }
+
+      .stage-copy {
+        max-width: none;
+      }
+
+      .mobile-pad {
+        display: grid;
+      }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    .pulse {
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div>
+        <h1 class="title">Vocabulary <span>Tetris</span></h1>
+        <p class="subtitle">
+          用俄羅斯方塊練習英文單字。每一塊積木都綁定一個工作字彙，
+          讓學生在遊戲節奏中反覆看到單字、中文解釋與例句。
+        </p>
+      </div>
+      <div class="hero-actions">
+        <div class="pill">Theme: <strong>Unit 11 / Making Money</strong></div>
+        <div class="pill">Goal: <strong>clear lines + learn words</strong></div>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="board-wrap">
+        <div class="board-top">
+          <div>
+            <div class="label">Game Board</div>
+            <strong>Move fast, read faster.</strong>
+          </div>
+          <div class="label" id="statusLabel">Ready</div>
+        </div>
+        <div class="board-grid">
+          <canvas id="game" width="300" height="600" aria-label="Vocabulary Tetris game board"></canvas>
+          <div class="stage-copy">
+            <div class="card pulse">
+              <h2>Current word</h2>
+              <div class="big-word" id="wordTitle">Press Start</div>
+              <p class="meaning" id="wordMeaning">開始後，畫面會顯示一個工作字彙與中文意思。</p>
+              <p class="example" id="wordExample">Example: The manager checked the schedule before work.</p>
+            </div>
+            <div class="card">
+              <h3>How to learn</h3>
+              <p class="meaning">把單字與意義一起看，試著在方塊下落時快速默念一次，再透過消行累積分數。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <div class="stats">
+          <div class="stat"><span class="k">Score</span><span class="v" id="score">0</span></div>
+          <div class="stat"><span class="k">Lines</span><span class="v" id="lines">0</span></div>
+          <div class="stat"><span class="k">Level</span><span class="v" id="level">1</span></div>
+          <div class="stat"><span class="k">Streak</span><span class="v" id="streak">0</span></div>
+        </div>
+
+        <div class="card">
+          <h3>Controls</h3>
+          <div class="control-list">
+            <div><code>←</code><code>→</code> Move</div>
+            <div><code>↑</code> Rotate</div>
+            <div><code>↓</code> Soft drop</div>
+            <div><code>Space</code> Hard drop</div>
+            <div><code>P</code> Pause / resume</div>
+            <div><code>R</code> Restart</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Word bank</h3>
+          <p class="meaning" style="margin-bottom: 6px;">part-time, salary, cashier, customer, manager, experience, available, uniform, workers, boss, served, trash, cleaned up, pay, restaurant.</p>
+          <p class="footnote">字彙取材自工作主題，適合通識英語、PVQC 或 TOEIC 課前暖身。</p>
+        </div>
+
+        <div class="toast" id="toast">Press Start to begin a new round.</div>
+
+        <div class="buttons">
+          <button class="primary" id="startBtn">Start / Restart</button>
+          <button id="pauseBtn">Pause</button>
+          <button id="soundBtn">Sound: On</button>
+          <button class="danger" id="shuffleBtn">Shuffle Words</button>
+        </div>
+
+        <div class="mobile-pad" aria-label="Touch controls">
+          <button id="leftBtn">Left</button>
+          <button id="rotateBtn">Rotate</button>
+          <button id="rightBtn">Right</button>
+          <button id="downBtn">Down</button>
+          <button id="dropBtn">Drop</button>
+          <button id="pauseMobileBtn">Pause</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const cols = 10;
+      const rows = 20;
+      const cell = canvas.width / cols;
+      const colors = {
+        I: "#5ad7ff",
+        O: "#ffd45a",
+        T: "#c78dff",
+        S: "#78f09b",
+        Z: "#ff6d84",
+        J: "#6d98ff",
+        L: "#ffb35c"
+      };
+
+      const vocabBase = [
+        { word: "part-time", meaning: "兼職的；部分時間的", example: "Steve Jobs once had a part-time job at Hewlett-Packard." },
+        { word: "salary", meaning: "薪資；月薪", example: "Salary is important, but so are growth and learning." },
+        { word: "cashier", meaning: "收銀員", example: "The cashier smiled and handed me the receipt." },
+        { word: "customer", meaning: "顧客", example: "The customer asked for help at the front desk." },
+        { word: "manager", meaning: "經理；主管", example: "The manager checked the schedule before the shift." },
+        { word: "experience", meaning: "經驗", example: "Do you have any experience in retail work?" },
+        { word: "available", meaning: "有空的；可使用的", example: "I am available on Wednesdays and Fridays." },
+        { word: "uniform", meaning: "制服", example: "All workers have to wear uniforms." },
+        { word: "workers", meaning: "員工；工作人員", example: "The workers finished early today." },
+        { word: "boss", meaning: "老闆；上司", example: "My boss gave me clear instructions." },
+        { word: "served", meaning: "服務；端上", example: "She served drinks to the guests." },
+        { word: "trash", meaning: "垃圾", example: "Please take out the trash before you leave." },
+        { word: "cleaned up", meaning: "清理；打掃", example: "We cleaned up the classroom after the activity." },
+        { word: "pay", meaning: "薪水；報酬", example: "The pay is good, but the hours are long." },
+        { word: "restaurant", meaning: "餐廳", example: "He worked in a restaurant during college." }
+      ];
+
+      const shapes = {
+        I: [[1,1,1,1]],
+        O: [[1,1],[1,1]],
+        T: [[0,1,0],[1,1,1]],
+        S: [[0,1,1],[1,1,0]],
+        Z: [[1,1,0],[0,1,1]],
+        J: [[1,0,0],[1,1,1]],
+        L: [[0,0,1],[1,1,1]]
+      };
+
+      const wordDeck = [];
+      let deckCursor = 0;
+      let bag = [];
+      let board;
+      let current;
+      let nextPreview;
+      let score = 0;
+      let lines = 0;
+      let level = 1;
+      let streak = 0;
+      let paused = true;
+      let over = false;
+      let dropTimer = 0;
+      let dropInterval = 800;
+      let lastTime = 0;
+      let soundOn = true;
+      let flash = 0;
+      let flashText = "";
+      const statusLabel = document.getElementById("statusLabel");
+      const scoreEl = document.getElementById("score");
+      const linesEl = document.getElementById("lines");
+      const levelEl = document.getElementById("level");
+      const streakEl = document.getElementById("streak");
+      const toastEl = document.getElementById("toast");
+      const wordTitleEl = document.getElementById("wordTitle");
+      const wordMeaningEl = document.getElementById("wordMeaning");
+      const wordExampleEl = document.getElementById("wordExample");
+
+      function resetBoard() {
+        board = Array.from({ length: rows }, () => Array(cols).fill(null));
+      }
+
+      function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [array[i], array[j]] = [array[j], array[i]];
+        }
+      }
+
+      function refillDeck() {
+        bag = Object.keys(shapes);
+        shuffle(bag);
+      }
+
+      function nextType() {
+        if (!bag.length) refillDeck();
+        return bag.pop();
+      }
+
+      function nextWord() {
+        if (!wordDeck.length || deckCursor >= wordDeck.length) {
+          wordDeck.length = 0;
+          vocabBase.forEach(item => wordDeck.push(item));
+          shuffle(wordDeck);
+          deckCursor = 0;
+        }
+        return wordDeck[deckCursor++];
+      }
+
+      function makePiece(type = nextType()) {
+        return {
+          type,
+          matrix: shapes[type].map(row => row.slice()),
+          x: Math.floor(cols / 2) - Math.ceil(shapes[type][0].length / 2),
+          y: -1,
+          color: colors[type],
+          word: nextWord()
+        };
+      }
+
+      function rotateMatrix(matrix) {
+        const result = [];
+        for (let x = 0; x < matrix[0].length; x++) {
+          const row = [];
+          for (let y = matrix.length - 1; y >= 0; y--) row.push(matrix[y][x]);
+          result.push(row);
+        }
+        return result;
+      }
+
+      function collides(piece, offsetX = 0, offsetY = 0, matrix = piece.matrix) {
+        for (let y = 0; y < matrix.length; y++) {
+          for (let x = 0; x < matrix[y].length; x++) {
+            if (!matrix[y][x]) continue;
+            const px = piece.x + x + offsetX;
+            const py = piece.y + y + offsetY;
+            if (px < 0 || px >= cols || py >= rows) return true;
+            if (py >= 0 && board[py][px]) return true;
+          }
+        }
+        return false;
+      }
+
+      function lockPiece() {
+        current.matrix.forEach((row, y) => {
+          row.forEach((filled, x) => {
+            if (!filled) return;
+            const px = current.x + x;
+            const py = current.y + y;
+            if (py >= 0) board[py][px] = { color: current.color, word: current.word.word };
+          });
+        });
+
+        const cleared = clearLines();
+        if (cleared > 0) {
+          streak += 1;
+          const points = [0, 100, 300, 500, 800][cleared] * level;
+          score += points;
+          lines += cleared;
+          level = 1 + Math.floor(lines / 10);
+          dropInterval = Math.max(120, 800 - (level - 1) * 60);
+          toast(`${cleared} line${cleared > 1 ? "s" : ""} cleared. +${points} points.`, true);
+          flash = 1.0;
+          flashText = `${current.word.word} = ${current.word.meaning}`;
+        } else {
+          streak = 0;
+        }
+
+        current = nextPreview;
+        nextPreview = makePiece();
+        syncWordCard(current.word);
+        if (collides(current)) {
+          over = true;
+          paused = true;
+          statusLabel.textContent = "Game Over";
+          toast("Game over. Press Restart to play again.");
+        }
+      }
+
+      function clearLines() {
+        let cleared = 0;
+        outer: for (let y = rows - 1; y >= 0; y--) {
+          for (let x = 0; x < cols; x++) {
+            if (!board[y][x]) continue outer;
+          }
+          board.splice(y, 1);
+          board.unshift(Array(cols).fill(null));
+          cleared++;
+          y++;
+        }
+        return cleared;
+      }
+
+      function syncWordCard(word) {
+        wordTitleEl.textContent = word.word;
+        wordMeaningEl.textContent = word.meaning;
+        wordExampleEl.textContent = `Example: ${word.example}`;
+      }
+
+      function toast(message, upbeat = false) {
+        toastEl.textContent = message;
+        toastEl.style.borderColor = upbeat ? "rgba(124,231,207,0.5)" : "rgba(255,255,255,0.08)";
+      }
+
+      function updateStats() {
+        scoreEl.textContent = score;
+        linesEl.textContent = lines;
+        levelEl.textContent = level;
+        streakEl.textContent = streak;
+        statusLabel.textContent = over ? "Game Over" : paused ? "Paused" : "Playing";
+      }
+
+      function restart() {
+        resetBoard();
+        refillDeck();
+        wordDeck.length = 0;
+        shuffle(vocabBase);
+        vocabBase.forEach(item => wordDeck.push(item));
+        deckCursor = 0;
+        score = 0;
+        lines = 0;
+        level = 1;
+        streak = 0;
+        paused = false;
+        over = false;
+        dropTimer = 0;
+        dropInterval = 800;
+        flash = 0;
+        toast("New round started. Use the word card on the right as your study anchor.");
+        current = makePiece();
+        nextPreview = makePiece();
+        syncWordCard(current.word);
+        if (collides(current)) {
+          over = true;
+          paused = true;
+        }
+        updateStats();
+      }
+
+      function move(dx, dy) {
+        if (paused || over) return false;
+        if (!collides(current, dx, dy)) {
+          current.x += dx;
+          current.y += dy;
+          return true;
+        }
+        return false;
+      }
+
+      function hardDrop() {
+        if (paused || over) return;
+        while (move(0, 1));
+        lockPiece();
+      }
+
+      function rotate() {
+        if (paused || over) return;
+        const rotated = rotateMatrix(current.matrix);
+        const kicks = [0, -1, 1, -2, 2];
+        for (const kick of kicks) {
+          if (!collides(current, kick, 0, rotated)) {
+            current.matrix = rotated;
+            current.x += kick;
+            return;
+          }
+        }
+      }
+
+      function step(delta) {
+        if (paused || over) return;
+        dropTimer += delta;
+        if (dropTimer >= dropInterval) {
+          dropTimer = 0;
+          if (!move(0, 1)) lockPiece();
+        }
+      }
+
+      function drawRoundedRect(x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      function drawCell(x, y, color, ghost = false) {
+        const px = x * cell;
+        const py = y * cell;
+        const pad = 1.7;
+        const size = cell - pad * 2;
+        const gradient = ctx.createLinearGradient(px, py, px + size, py + size);
+        gradient.addColorStop(0, ghost ? "rgba(255,255,255,0.18)" : color);
+        gradient.addColorStop(1, ghost ? "rgba(255,255,255,0.05)" : shade(color, -18));
+        ctx.fillStyle = gradient;
+        drawRoundedRect(px + pad, py + pad, size, size, 7);
+        ctx.fill();
+        ctx.strokeStyle = ghost ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.16)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      function shade(hex, amount) {
+        const num = parseInt(hex.slice(1), 16);
+        let r = (num >> 16) + amount;
+        let g = ((num >> 8) & 0x00FF) + amount;
+        let b = (num & 0x0000FF) + amount;
+        r = Math.max(0, Math.min(255, r));
+        g = Math.max(0, Math.min(255, g));
+        b = Math.max(0, Math.min(255, b));
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      function ghostY() {
+        let y = current.y;
+        while (!collides(current, 0, y - current.y + 1)) y++;
+        return y;
+      }
+
+      function drawBoard() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Background glow
+        const glow = ctx.createRadialGradient(canvas.width * 0.35, canvas.height * 0.15, 30, canvas.width * 0.5, canvas.height * 0.45, canvas.width * 0.8);
+        glow.addColorStop(0, "rgba(124,231,207,0.10)");
+        glow.addColorStop(0.5, "rgba(104,134,255,0.08)");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Grid lines
+        ctx.strokeStyle = "rgba(255,255,255,0.06)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= cols; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * cell + 0.5, 0);
+          ctx.lineTo(i * cell + 0.5, canvas.height);
+          ctx.stroke();
+        }
+        for (let i = 0; i <= rows; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, i * cell + 0.5);
+          ctx.lineTo(canvas.width, i * cell + 0.5);
+          ctx.stroke();
+        }
+
+        // Settled blocks
+        board.forEach((row, y) => {
+          row.forEach((block, x) => {
+            if (block) drawCell(x, y, block.color);
+          });
+        });
+
+        // Ghost piece
+        if (!paused && !over && current) {
+          const gy = ghostY();
+          current.matrix.forEach((row, y) => {
+            row.forEach((filled, x) => {
+              if (!filled) return;
+              const px = current.x + x;
+              const py = gy + y;
+              if (py >= 0) drawCell(px, py, current.color, true);
+            });
+          });
+        }
+
+        // Active piece
+        if (current) {
+          current.matrix.forEach((row, y) => {
+            row.forEach((filled, x) => {
+              if (!filled) return;
+              const px = current.x + x;
+              const py = current.y + y;
+              if (py >= 0) drawCell(px, py, current.color);
+            });
+          });
+
+          const bbox = pieceBounds(current);
+          if (bbox) {
+            const bannerX = Math.max(8, Math.min(canvas.width - 148, bbox.x * cell + 6));
+            const bannerY = Math.max(8, (bbox.y * cell) - 24);
+            ctx.fillStyle = "rgba(6, 13, 24, 0.88)";
+            drawRoundedRect(bannerX, bannerY, 140, 22, 11);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(124,231,207,0.45)";
+            ctx.stroke();
+            ctx.fillStyle = "#eef4ff";
+            ctx.font = "bold 12px Trebuchet MS, sans-serif";
+            ctx.fillText(current.word.word, bannerX + 10, bannerY + 15);
+          }
+        }
+
+        if (flash > 0) {
+          ctx.fillStyle = `rgba(7, 17, 31, ${0.38 * flash})`;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = `rgba(124, 231, 207, ${0.95 * flash})`;
+          ctx.font = "bold 16px Georgia, serif";
+          ctx.textAlign = "center";
+          ctx.fillText(flashText, canvas.width / 2, canvas.height / 2);
+          ctx.textAlign = "start";
+          flash *= 0.94;
+          if (flash < 0.02) flash = 0;
+        }
+
+        if (paused && !over) {
+          overlay("Paused");
+        } else if (over) {
+          overlay("Game Over");
+        }
+      }
+
+      function pieceBounds(piece) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        piece.matrix.forEach((row, y) => {
+          row.forEach((filled, x) => {
+            if (!filled) return;
+            minX = Math.min(minX, piece.x + x);
+            minY = Math.min(minY, piece.y + y);
+            maxX = Math.max(maxX, piece.x + x);
+            maxY = Math.max(maxY, piece.y + y);
+          });
+        });
+        if (!isFinite(minX)) return null;
+        return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+      }
+
+      function overlay(text) {
+        ctx.fillStyle = "rgba(4, 9, 18, 0.5)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#eef4ff";
+        ctx.textAlign = "center";
+        ctx.font = "bold 28px Georgia, serif";
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2 - 6);
+        ctx.font = "14px Trebuchet MS, sans-serif";
+        ctx.fillStyle = "rgba(238,244,255,0.8)";
+        ctx.fillText(text === "Paused" ? "Press P or Resume to continue" : "Press Restart to try again", canvas.width / 2, canvas.height / 2 + 22);
+        ctx.textAlign = "start";
+      }
+
+      function loop(timestamp) {
+        const delta = timestamp - lastTime;
+        lastTime = timestamp;
+        step(delta);
+        updateStats();
+        drawBoard();
+        requestAnimationFrame(loop);
+      }
+
+      function togglePause() {
+        if (over) return;
+        paused = !paused;
+        toast(paused ? "Paused. Keep the current word in mind." : "Back in motion.");
+        updateStats();
+      }
+
+      function toggleSound() {
+        soundOn = !soundOn;
+        document.getElementById("soundBtn").textContent = `Sound: ${soundOn ? "On" : "Off"}`;
+        toast(soundOn ? "Sound is on." : "Sound is off.");
+      }
+
+      function shuffleWords() {
+        shuffle(vocabBase);
+        wordDeck.length = 0;
+        vocabBase.forEach(item => wordDeck.push(item));
+        deckCursor = 0;
+        toast("Word bank shuffled.");
+        if (current) syncWordCard(current.word);
+      }
+
+      document.getElementById("startBtn").addEventListener("click", restart);
+      document.getElementById("pauseBtn").addEventListener("click", togglePause);
+      document.getElementById("soundBtn").addEventListener("click", toggleSound);
+      document.getElementById("shuffleBtn").addEventListener("click", shuffleWords);
+      document.getElementById("leftBtn").addEventListener("click", () => move(-1, 0));
+      document.getElementById("rightBtn").addEventListener("click", () => move(1, 0));
+      document.getElementById("downBtn").addEventListener("click", () => move(0, 1));
+      document.getElementById("rotateBtn").addEventListener("click", rotate);
+      document.getElementById("dropBtn").addEventListener("click", hardDrop);
+      document.getElementById("pauseMobileBtn").addEventListener("click", togglePause);
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", " ", "p", "P", "r", "R"].includes(e.key)) {
+          e.preventDefault();
+        }
+        if (e.key === "ArrowLeft") move(-1, 0);
+        else if (e.key === "ArrowRight") move(1, 0);
+        else if (e.key === "ArrowDown") move(0, 1);
+        else if (e.key === "ArrowUp") rotate();
+        else if (e.key === " ") hardDrop();
+        else if (e.key === "p" || e.key === "P") togglePause();
+        else if (e.key === "r" || e.key === "R") restart();
+      });
+
+      resetBoard();
+      refillDeck();
+      shuffle(vocabBase);
+      vocabBase.forEach(item => wordDeck.push(item));
+      restart();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
